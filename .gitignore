@@ -1,23 +1,38 @@
-tt.*
-*.bak.*
-
-# Build and Derived Data
-build/
-DerivedData/
-*.xcuserstate
-xcuserdata/
+# macOS
 .DS_Store
 
-# Secrets & Local Keys (Do not commit!)
-.co/
-.runtime/
+# Xcode user state and build output
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+*.xcarchive
 
-# Dependencies & Package Managers
-node_modules/
-.pnpm-store/
-vendor/
-Pods/
+# Swift Package Manager build output
+.build/
+.swiftpm/security/
 
-# Local configuration files
-.xcode.env.local
-*.env
+
+# tt.*
+# *.bak.*
+
+# # Build and Derived Data
+# build/
+# DerivedData/
+# *.xcuserstate
+# xcuserdata/
+# .DS_Store
+
+# # Secrets & Local Keys (Do not commit!)
+# .co/
+# .runtime/
+
+# # Dependencies & Package Managers
+# node_modules/
+# .pnpm-store/
+# vendor/
+# Pods/
+
+# # Local configuration files
+# .xcode.env.local
+# *.env

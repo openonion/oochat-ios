@@ -1,172 +1,148 @@
-# OpenOnion for iOS
+# oochat for Apple
 
-[![Build & Test](https://github.com/openonion/oochat-ios/actions/workflows/ios-ci.yml/badge.svg)](https://github.com/openonion/oochat-ios/actions/workflows/ios-ci.yml)
-[![Pre-publication audit](https://github.com/openonion/oochat-ios/actions/workflows/audit.yml/badge.svg)](https://github.com/openonion/oochat-ios/actions/workflows/audit.yml)
+Native iOS and macOS chat clients for [ConnectOnion](https://github.com/openonion/connectonion) AI agents, built with SwiftUI. Both apps talk to agents over **OIP 0.1** (the OpenOnion protocol) and share one networking and protocol layer, `SharedCore`.
 
-Native SwiftUI client for [ConnectOnion](https://docs.connectonion.com/) agents.
-Add an agent by its `0x…` address and talk to it from your phone — the same
-protocol the [web client](https://github.com/openonion/oo-chat) speaks.
+COMP9900 capstone project, team **F15C CAKE** (UNSW, 26T3).
 
-The product name is **OpenOnion**. The repository and bundle identifier keep the
-`oochat` name they share with the other native clients; that name is for
-developers, not for the home screen.
+## Features
 
-## Who this is for
+- **Connect to agents by address.** Paste an agent's `0x…` public address to connect, directly or through the OpenOnion relay.
+- **Multiple agents.** Add, switch between and delete several agents. The list is saved on the device and reconnects on launch.
+- **Chat with live progress.** Streaming replies, Markdown rendering, tool-call progress and file attachments.
+- **Approvals.** Approve or deny tool requests from the agent inside the chat.
+- **Chat history (Session Sync).** Browse past chats, reopen a conversation and start a new one.
+- **Control Center.** Agent status, address, balance, session owner and recent activity.
+- **Work Rooms.** View Claude Code and Codex sessions that the agent runs.
+- **Identity.** Each app signs messages with its own Ed25519 key, stored in the Keychain. Export and import let your iPhone and Mac share one identity and see the same chat history.
+- **Invite codes.** Agents that need an invite can be unlocked from the app.
 
-This is a starting point, not a finished product you are meant to use as-is.
+## Repository layout
 
-If you are running ConnectOnion agents and your users want a native iOS app
-rather than a browser tab, fork this, change the four things under
-[Make it yours](#make-it-yours), and ship it under your own Apple Developer
-account. The web client is the default answer; this exists for when the default
-is not enough.
-
-## What it does
-
-- Manage multiple agents by Ed25519 address; add one manually or by **scanning a
-  QR code**, and share a saved agent back out as a QR code
-- Discover an agent on the local network first, falling back to the ConnectOnion
-  relay
-- Stream replies, thinking updates, tool calls and tool results as they arrive
-- **Four trust modes** — Safe, Plan, Accept Edits, and Ultra Work
-- Handle tool approvals, plan reviews, agent questions and Ultra Work
-  checkpoints inline in the transcript
-- Attach up to 10 images and 10 files per message (10 MB each)
-- **Dictate a prompt** using on-device speech recognition
-- Render Markdown and syntax-highlighted code
-- Persist agents, conversations, messages, attachments and session state with
-  **SwiftData**
-- Search conversation titles and message bodies
-- Queue, retry or cancel a message when connectivity changes
-- Reuse WebSocket sessions through a bounded connection pool
-- Follow the system appearance, or pick light or dark explicitly
-
-### What it does not do
-
-- **No iPad-specific layout.** It runs on iPad, but the layout is the phone one
-- App Store signing and review are separate from the source release. Forks need
-  their own Apple Developer account and distribution setup; see [Shipping
-  it](#shipping-it)
-- Speech recognition and the camera need the user's permission at first use; if
-  either is refused, dictation and QR scanning are unavailable rather than
-  degraded
+```
+OOchat_Apple.xcworkspace   Open this in Xcode, it contains all three projects
+SharedCore/                Swift package: protocol, networking, identity, storage, Work Rooms (+ tests)
+OOChatIOS/                 iOS app (SwiftUI)
+OOChatMac/                 macOS app (SwiftUI)
+```
 
 ## Requirements
 
-| | |
-|---|---|
-| iOS | 17.0 or later |
-| Xcode | 15.4 or later builds it. Xcode 26 additionally compiles the iOS 26 glass styling — see [Toolchains](#toolchains) |
-| An agent | See [connectonion](https://github.com/openonion/connectonion) — `pip install connectonion`, then `co init` |
+- macOS with **Xcode 27** or later (the apps target iOS 27 and macOS 27)
+- An iOS Simulator or iPhone for the iOS app
+- Python 3 with [ConnectOnion](https://pypi.org/project/connectonion/) to run a local test agent (optional)
 
-## Build and run
+## Getting started
 
-```bash
-git clone https://github.com/openonion/oochat-ios.git
-cd oochat-ios
-open OOChatIOS.xcodeproj
+1. Clone the repository and open the workspace:
+   ```
+   git clone https://gitlab.cse.unsw.edu.au/coursework/comp3900/26t3/capstone-projects/9900-f15c-cake/project.git
+   cd project
+   open OOchat_Apple.xcworkspace
+   ```
+2. In Xcode, pick the **OOChatMac** scheme (My Mac) or the **OOChatIOS** scheme (an iPhone simulator), then press **Run** (⌘R).
+3. In the app, tap **Add agent** and paste an agent address.
+
+## Running a local test agent
+
+```
+pip install connectonion
+co create my-agent
+cd my-agent
+python agent.py
 ```
 
-Build and run the `OOChatIOS` scheme. Or, from the command line:
+The agent prints its `0x…` address when it starts. Paste that into **Add agent**.
 
-```bash
-xcodebuild build \
-  -project OOChatIOS.xcodeproj -scheme OOChatIOS \
-  -destination 'platform=iOS Simulator,name=iPhone 15'
+To test several agents at once, run each one from its own folder with its own key (`.co/keys/`) and a different `port` in `.co/host.yaml`.
+
+## Agent-defined Control Center on iOS and macOS
+
+Send a dashboard snapshot over the existing OIP connection to replace the selected
+agent's panel. Each snapshot carries a complete replacement, so the Agent can
+send another snapshot whenever the content or layout changes.
+
+```json
+{"type":"DASHBOARD_SNAPSHOT","html":"<h1>Project status</h1><p>3 tasks completed</p>"}
 ```
 
-There is also `./scripts/setup.sh`, which picks a simulator, builds, installs
-and launches in one step.
+Use an HTML fragment with inline CSS, inline JavaScript, and embedded data images.
+Inline scripts can handle clicks and update the page, for example to add and
+delete memo entries. For a form, handle the submit event and call
+`event.preventDefault()` before updating the DOM. The panel blocks external
+resources, embedded webpages, and in-panel navigation. User-clicked HTTPS
+links and user-initiated new windows are handed to the system URL opener.
+For a button that opens a website, use a styled HTTPS link:
 
-### Toolchains
+```html
+<a href="https://www.unsw.edu.au/" style="display:inline-block;padding:8px 12px;background:#174ea6;color:white;border-radius:6px;text-decoration:none">Open UNSW</a>
+```
 
-The app deploys to iOS 17, but a few visual touches use iOS 26 APIs — Liquid
-Glass surfaces and one toolbar refinement. Those are guarded twice:
-`#available` for the run time, and `#if compiler(>=6.2)` for the compile.
-
-The compile-time guard matters because `#available` does not help there: a
-symbol has to exist in the SDK you are building against. Without it, Xcode 15
-fails outright on `Glass`, `glassEffect` and `sharedBackgroundVisibility`.
-
-So: **Xcode 15.4 builds a working app** with the same non-glass surfaces that
-iOS 17 users and anyone with Reduce Transparency enabled see anyway.
-**Xcode 26 additionally compiles the glass path.** Neither is a stub.
-
-## Make it yours
-
-| # | What | Where |
-|---|---|---|
-| 1 | Bundle identifier | `OOChatIOS.xcodeproj/project.pbxproj` — currently `ai.openonion.app` |
-| 2 | Display name | `OOChatIOS/Resources/Info.plist` |
-| 3 | Icon and accent | `OOChatIOS/Resources/Assets.xcassets` |
-| 4 | Brand colour | `OOChatIOS/Shared/AppTheme.swift` |
-
-### Colour
-
-One accent, on a neutral canvas. `AppTheme.primary` is the ConnectOnion green —
-`#16A34A` in light mode, `#4ADE80` in dark — the same ramp as the web client, so
-a user moving between the two sees one product. Red is reserved for destructive
-actions; everything else is neutral.
-
-Two other files carry surface colours derived from that ramp
-(`EmptyChatTheme.swift`, `ChatScreenBackdrop.swift`). Change the accent in all
-three, or the palette drifts apart.
-
-## Shipping it
-
-`.github/workflows/release.yml` archives the app when you push a tag and
-publishes the archive on a GitHub Release. Without Apple signing secrets the
-archive is unsigned. With the documented certificate, provisioning profile and
-App Store Connect secrets, the same workflow exports an IPA and uploads it to
-TestFlight.
-
-Release tags use `v<major>.<minor>.<patch>` and must match the project's
-`MARKETING_VERSION`. A manual workflow run is a dry run: it executes the same
-audit, tests, coverage check and archive build, then retains an Actions artifact
-without creating a GitHub Release.
-
-Forks must use their own Apple Developer account and replace the bundle ID,
-team, signing material and App Store Connect credentials.
-
-Having a developer account is not the same as being through review. Apple
-reviews every submission, and an app that connects to arbitrary agent endpoints
-will be asked how it handles what those agents return. Budget for that
-conversation.
-
-## Architecture
-
-`App/` boots and routes. `Features/` holds Chat, Agents and Settings — each a
-SwiftUI view over a view model. `Core/` is the part worth reading first:
-`Protocol/` owns the wire format, discovery, the WebSocket transport and the
-connection pool; `Identity/` owns the Ed25519 keypair; `Persistence/` is the
-SwiftData layer behind a repository protocol.
-
-`HostedAgentClient` is the seam. Everything above it works against a protocol,
-which is why the tests can drive a mock agent without a network.
+HTML is limited to 256 KiB of UTF-8.
+Send `{"type":"DASHBOARD_SNAPSHOT","html":null}` to restore the built-in
+overview. The latest HTML is held in memory per agent. Use `localStorage` to
+keep entries when a replacement snapshot reloads the same open panel. Storage
+is scoped to that agent's WebView and is discarded when that WebView is closed
+or replaced.
 
 ## Tests
 
-323 tests across 19 files — the protocol codec, discovery, connection lifecycle,
-persistence and message delivery. All of them pass on an iOS 17.5 simulator
-under Xcode 15.4, and on iOS 26 in CI.
+These tests need a Mac with Xcode 27 or later. SharedCore uses Apple-only frameworks (CryptoKit, Security, Darwin), so `swift test` does not build on Linux, Windows or in Docker.
 
-Two runtimes is deliberate. A relationship bug once made every message vanish on
-iOS 17 while CI, which ran one runtime, stayed green — see
-`.github/workflows/ios-persistence-matrix.yml`.
+The protocol and networking logic is tested in `SharedCore`:
 
-```bash
-xcodebuild test \
-  -project OOChatIOS.xcodeproj -scheme OOChatIOS \
-  -destination 'platform=iOS Simulator,name=iPhone 15'
 ```
+cd SharedCore
+swift test
+```
+
+`LiveAgentTests` only runs against a real agent. Set `OOCHAT_LIVE_AGENT_ADDRESS` (and optionally `OOCHAT_LIVE_DIRECT_URL` or `OOCHAT_LIVE_RELAY_URL`) to enable it.
+
+## CI/CD and Docker
+
+### Why the apps are not built in Docker or GitLab CI
+
+oochat for Apple is a pair of native iOS and macOS apps, and they can't be containerised:
+
+- **Xcode and the Apple SDKs only run on macOS, on Apple hardware.** Apple's licence doesn't allow macOS to run in a container, and there are no macOS Docker images. Docker containers share the host's Linux kernel.
+- **The iOS app has to run in the iOS Simulator or on an iPhone**, which also need Xcode on a Mac.
+- **Our GitLab instance only has Linux runners.** `xcodebuild` can't run on them. GitLab's hosted macOS runners are only available on gitlab.com paid tiers.
+- **Even the shared Swift package can't be tested on Linux yet.** `SharedCore` uses Apple-only frameworks: `CryptoKit` for Ed25519 signing, `Security` for the Keychain, and `Darwin`.
+
+As the course allows for mobile apps, the apps are tested on a Mac instead (see [How the system is tested](#how-the-system-is-tested)).
+
+### What does run in Docker: the agent backend
+
+The apps talk to a ConnectOnion agent, which is a Python service and **can** run in Docker. A ConnectOnion project includes a `Dockerfile`:
+
+```
+cd my-agent
+docker build -t oochat-agent .
+docker run --rm --env-file .env -p 8000:8000 oochat-agent
+```
+
+The agent prints its `0x…` address when it starts. Paste that into **Add agent** in either app. It connects through the OpenOnion relay, so the app doesn't need to reach the container directly.
+
+An agent's address comes from its key in `.co/keys/`. If the project has no key of its own, the container creates a new one each time it starts, which gives the agent a new address. To keep the same address, create a key in the project before building the image, or mount `.co/keys` as a volume.
+
+### How the system is tested
+
+Instead of a CI pipeline, every change is checked on a Mac before it's merged into `main`:
+
+1. **Unit and integration tests:** `cd SharedCore && swift test`. These run the protocol, signing, session sync, history, approvals, QR code and Work Room logic against stubbed WebSocket and HTTP transports, covering both happy and sad cases.
+2. **Build both apps:** in Xcode, build the **OOChatMac** and **OOChatIOS** schemes. Any build error blocks the merge.
+3. **End-to-end test against a live agent:** set `OOCHAT_LIVE_AGENT_ADDRESS` and run `swift test` to run `LiveAgentTests` against a real agent. This depends on the OpenOnion relay and network, so it can fail for reasons outside our control. That's why it's turned off by default.
+4. **Manual system testing:** check the user-facing features (adding several agents, chatting, approvals, history, QR scanning, identity export/import) in the iOS Simulator and the Mac app, using a local agent.
+
+### Future work
+- Further features upon client request 
+- break repo up into small bits to merge with main repo for client
 
 ## Contributing
 
-Issues and pull requests are welcome at
-<https://github.com/openonion/oochat-ios>.
+- Branch from `main` with the Jira key in the name, e.g. `feature/F15CCAKE-47-multiple-agents`.
+- Open a merge request into `main` and build both apps and run `swift test` before merging.
+- When resolving conflicts, merge line by line. Don't take one whole side of a file.
 
-## License
+## Team
 
-MIT — see [LICENSE](LICENSE).
-
-Copyright (c) 2026 ConnectOnion PTY LTD.
+F15C CAKE: COMP9900 Information Technology Project, UNSW Sydney.
